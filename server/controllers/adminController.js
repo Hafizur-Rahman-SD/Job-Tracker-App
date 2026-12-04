@@ -136,3 +136,51 @@ export const listLogs = async (req, res) => {
 
   res.json(normalized);
 };
+
+export const listGlobalRecords = async (req, res) => {
+  const limit = Math.min(Number(req.query.limit) || 50, 100);
+  const [jobsRes, coursesRes] = await Promise.all([
+    supabaseAdmin
+      .from('jobs')
+      .select('id, title, company, status, created_at, profiles(email)')
+      .order('created_at', { ascending: false })
+      .limit(limit),
+    supabaseAdmin
+      .from('courses')
+      .select('id, title, platform, status, progress_percent, created_at, profiles(email)')
+      .order('created_at', { ascending: false })
+      .limit(limit),
+  ]);
+
+  if (jobsRes.error || coursesRes.error) {
+    return res.status(400).json({ error: jobsRes.error?.message || coursesRes.error?.message });
+  }
+
+  res.json({
+    jobs: (jobsRes.data || []).map((j) => ({ ...j, user_email: j.profiles?.email || 'unknown' })),
+    courses: (coursesRes.data || []).map((c) => ({ ...c, user_email: c.profiles?.email || 'unknown' })),
+  });
+};
+
+export const deleteGlobalRecord = async (req, res) => {
+  const { type, id } = req.params;
+  const tableMap = { job: 'jobs', course: 'courses', interview: 'interviews' };
+  const table = tableMap[type];
+  if (!table) {
+    return res.status(400).json({ error: 'Invalid record type. Must be job, course, or interview.' });
+  }
+
+  const { error } = await supabaseAdmin.from(table).delete().eq('id', id);
+  if (error) return res.status(400).json({ error: error.message });
+
+  logActivity({
+    userId: req.user.id,
+    action: `ADMIN_DELETED_${type.toUpperCase()}`,
+    resourceType: type,
+    resourceId: id,
+    severity: 'SECURITY',
+    ipAddress: req.ip,
+  });
+
+  res.json({ success: true });
+};

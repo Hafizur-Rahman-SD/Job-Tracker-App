@@ -40,6 +40,26 @@ test('Integration: GET /api/admin/users without token returns 401', async () => 
   }
 });
 
+test('Integration: GET /api/analytics/summary without token returns 401', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/analytics/summary`);
+    assert.equal(res.status, 401);
+  } finally {
+    server.close();
+  }
+});
+
+test('Integration: GET /api/admin/records without token returns 401', async () => {
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const res = await fetch(`${baseUrl}/api/admin/records`);
+    assert.equal(res.status, 401);
+  } finally {
+    server.close();
+  }
+});
+
 test('Integration: GET /health returns structured JSON payload', async () => {
   const { server, baseUrl } = await startTestServer();
   try {

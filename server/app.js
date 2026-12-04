@@ -10,6 +10,7 @@ import interviewsRoutes from './routes/interviewsRoutes.js';
 import coursesRoutes from './routes/coursesRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
 
 export function createApp() {
   const app = express();
@@ -42,6 +43,7 @@ export function createApp() {
   app.use('/api/courses', coursesRoutes);
   app.use('/api/ai', aiRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/analytics', analyticsRoutes);
   app.use('/jobs', jobsRoutes);
 
   app.use((err, _req, res, _next) => {
