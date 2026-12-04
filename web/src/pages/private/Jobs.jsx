@@ -254,6 +254,12 @@ export default function Jobs() {
                           </div>
                         )}
 
+                        {job.follow_up_date && (
+                          <div className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/50">
+                            Follow-up: {job.follow_up_date}
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-between pt-1 border-t border-border-light dark:border-border-dark text-[11px] text-slate-400">
                           <span>{job.source || 'Direct'}</span>
                           <select
@@ -390,12 +396,21 @@ export default function Jobs() {
                     className="tf-input"
                   />
                 </div>
-                <input
-                  placeholder="Apply Link (https://...)"
-                  value={form.apply_link}
-                  onChange={(e) => setForm({ ...form, apply_link: e.target.value })}
-                  className="tf-input"
-                />
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <input
+                    placeholder="Apply Link (https://...)"
+                    value={form.apply_link}
+                    onChange={(e) => setForm({ ...form, apply_link: e.target.value })}
+                    className="tf-input"
+                  />
+                  <input
+                    type="date"
+                    title="Follow-up Reminder Date"
+                    value={form.follow_up_date || ''}
+                    onChange={(e) => setForm({ ...form, follow_up_date: e.target.value })}
+                    className="tf-input"
+                  />
+                </div>
                 <textarea
                   rows={2}
                   placeholder="Notes..."

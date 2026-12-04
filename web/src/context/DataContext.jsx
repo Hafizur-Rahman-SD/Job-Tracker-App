@@ -19,6 +19,7 @@ export function DataProvider({ children }) {
   const [adminUsers, setAdminUsers] = useState(INITIAL_ADMIN_USERS);
   const [logs, setLogs] = useState(INITIAL_ACTIVITY_LOGS);
   const [systemHealth, setSystemHealth] = useState(null);
+  const [globalRecords, setGlobalRecords] = useState({ jobs: [], courses: [] });
 
   useEffect(() => {
     if (!user) return;
@@ -29,6 +30,10 @@ export function DataProvider({ children }) {
       setAdminUsers(INITIAL_ADMIN_USERS);
       setLogs(INITIAL_ACTIVITY_LOGS);
       setSystemHealth(null);
+      setGlobalRecords({
+        jobs: INITIAL_DEMO_JOBS.map((j) => ({ ...j, user_email: 'demo@trackflow.dev' })),
+        courses: INITIAL_DEMO_COURSES.map((c) => ({ ...c, user_email: 'demo@trackflow.dev' })),
+      });
       return;
     }
 
@@ -44,14 +49,16 @@ export function DataProvider({ children }) {
         setCourses(crsData || []);
 
         if (isAdmin) {
-          const [usersData, logsData, healthData] = await Promise.all([
+          const [usersData, logsData, healthData, recordsData] = await Promise.all([
             apiRequest('/api/admin/users'),
             apiRequest('/api/admin/logs'),
             apiRequest('/api/admin/system-health'),
+            apiRequest('/api/admin/records'),
           ]);
           setAdminUsers(usersData || []);
           setLogs(logsData || []);
           setSystemHealth(healthData || null);
+          setGlobalRecords(recordsData || { jobs: [], courses: [] });
         }
       } catch (err) {
         console.error('[DataContext] API sync error:', err.message);
@@ -214,6 +221,26 @@ export function DataProvider({ children }) {
     setAdminUsers((prev) => prev.filter((u) => u.id !== id));
   };
 
+  const deleteGlobalRecord = async (type, id) => {
+    if (isDemo) {
+      setGlobalRecords((prev) => ({
+        ...prev,
+        [type === 'job' ? 'jobs' : 'courses']: prev[type === 'job' ? 'jobs' : 'courses'].filter(
+          (item) => item.id !== id
+        ),
+      }));
+      pushLog(`ADMIN_DELETED_${type.toUpperCase()}`, type, 'SECURITY');
+      return;
+    }
+    await apiRequest(`/api/admin/records/${type}/${id}`, { method: 'DELETE' });
+    setGlobalRecords((prev) => ({
+      ...prev,
+      [type === 'job' ? 'jobs' : 'courses']: prev[type === 'job' ? 'jobs' : 'courses'].filter(
+        (item) => item.id !== id
+      ),
+    }));
+  };
+
   return (
     <DataContext.Provider
       value={{
@@ -223,6 +250,7 @@ export function DataProvider({ children }) {
         adminUsers,
         logs,
         systemHealth,
+        globalRecords,
         addJob,
         updateJob,
         deleteJob,
@@ -234,6 +262,7 @@ export function DataProvider({ children }) {
         toggleUserStatus,
         changeUserRole,
         removeUser,
+        deleteGlobalRecord,
       }}
     >
       {children}
