@@ -1,37 +1,27 @@
 import { supabaseAdmin } from '../db.js';
+import { JobRepository } from '../repositories/JobRepository.js';
 import { jobCreateSchema, jobUpdateSchema } from '../validators/schemas.js';
 import { logActivity } from '../services/activityLogger.js';
 
+const jobRepo = new JobRepository(supabaseAdmin);
+
 export const listJobs = async (req, res) => {
-  const { status, search } = req.query;
-  let query = supabaseAdmin
-    .from('jobs')
-    .select('*')
-    .eq('user_id', req.user.id)
-    .order('created_at', { ascending: false });
-
-  if (status && status !== 'ALL') {
-    query = query.eq('status', status);
+  try {
+    const data = await jobRepo.findFilteredByUser(req.user.id, req.query);
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
-  if (search) {
-    query = query.or(`title.ilike.%${search}%,company.ilike.%${search}%`);
-  }
-
-  const { data, error } = await query;
-  if (error) return res.status(400).json({ error: error.message });
-  res.json(data);
 };
 
 export const getJob = async (req, res) => {
-  const { data, error } = await supabaseAdmin
-    .from('jobs')
-    .select('*')
-    .eq('id', req.params.id)
-    .eq('user_id', req.user.id)
-    .single();
-
-  if (error) return res.status(404).json({ error: 'Job not found' });
-  res.json(data);
+  try {
+    const data = await jobRepo.findByIdForUser(req.params.id, req.user.id);
+    if (!data) return res.status(404).json({ error: 'Job not found' });
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 };
 
 export const createJob = async (req, res) => {
@@ -40,29 +30,20 @@ export const createJob = async (req, res) => {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid job payload' });
   }
 
-  const payload = {
-    ...parsed.data,
-    user_id: req.user.id,
-  };
-
-  const { data, error } = await supabaseAdmin
-    .from('jobs')
-    .insert(payload)
-    .select()
-    .single();
-
-  if (error) return res.status(400).json({ error: error.message });
-
-  logActivity({
-    userId: req.user.id,
-    action: 'JOB_CREATED',
-    resourceType: 'job',
-    resourceId: data.id,
-    ipAddress: req.ip,
-    metadata: { company: data.company, status: data.status },
-  });
-
-  res.status(201).json(data);
+  try {
+    const data = await jobRepo.createForUser(req.user.id, parsed.data);
+    logActivity({
+      userId: req.user.id,
+      action: 'JOB_CREATED',
+      resourceType: 'job',
+      resourceId: data.id,
+      ipAddress: req.ip,
+      metadata: { company: data.company, status: data.status },
+    });
+    res.status(201).json(data);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 };
 
 export const updateJob = async (req, res) => {
@@ -71,45 +52,35 @@ export const updateJob = async (req, res) => {
     return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid job update' });
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('jobs')
-    .update({ ...parsed.data, updated_at: new Date().toISOString() })
-    .eq('id', req.params.id)
-    .eq('user_id', req.user.id)
-    .select()
-    .single();
-
-  if (error) return res.status(404).json({ error: error.message });
-
-  logActivity({
-    userId: req.user.id,
-    action: 'JOB_UPDATED',
-    resourceType: 'job',
-    resourceId: data.id,
-    ipAddress: req.ip,
-    metadata: { status: data.status },
-  });
-
-  res.json(data);
+  try {
+    const data = await jobRepo.updateForUser(req.params.id, req.user.id, parsed.data);
+    logActivity({
+      userId: req.user.id,
+      action: 'JOB_UPDATED',
+      resourceType: 'job',
+      resourceId: data.id,
+      ipAddress: req.ip,
+      metadata: { status: data.status },
+    });
+    res.json(data);
+  } catch (err) {
+    res.status(404).json({ error: err.message });
+  }
 };
 
 export const deleteJob = async (req, res) => {
-  const { error } = await supabaseAdmin
-    .from('jobs')
-    .delete()
-    .eq('id', req.params.id)
-    .eq('user_id', req.user.id);
-
-  if (error) return res.status(400).json({ error: error.message });
-
-  logActivity({
-    userId: req.user.id,
-    action: 'JOB_DELETED',
-    resourceType: 'job',
-    resourceId: req.params.id,
-    severity: 'WARN',
-    ipAddress: req.ip,
-  });
-
-  res.json({ success: true });
+  try {
+    await jobRepo.deleteForUser(req.params.id, req.user.id);
+    logActivity({
+      userId: req.user.id,
+      action: 'JOB_DELETED',
+      resourceType: 'job',
+      resourceId: req.params.id,
+      severity: 'WARN',
+      ipAddress: req.ip,
+    });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
 };
