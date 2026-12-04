@@ -13,16 +13,27 @@ const DataContext = createContext();
 
 export function DataProvider({ children }) {
   const { user, isDemo, isAdmin } = useAuth();
-  const [jobs, setJobs] = useState(INITIAL_DEMO_JOBS);
-  const [interviews, setInterviews] = useState(INITIAL_DEMO_INTERVIEWS);
-  const [courses, setCourses] = useState(INITIAL_DEMO_COURSES);
-  const [adminUsers, setAdminUsers] = useState(INITIAL_ADMIN_USERS);
-  const [logs, setLogs] = useState(INITIAL_ACTIVITY_LOGS);
+  const [jobs, setJobs] = useState([]);
+  const [interviews, setInterviews] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [adminUsers, setAdminUsers] = useState([]);
+  const [logs, setLogs] = useState([]);
   const [systemHealth, setSystemHealth] = useState(null);
   const [globalRecords, setGlobalRecords] = useState({ jobs: [], courses: [] });
+  const [dataLoading, setDataLoading] = useState(false);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setJobs([]);
+      setInterviews([]);
+      setCourses([]);
+      setAdminUsers([]);
+      setLogs([]);
+      setSystemHealth(null);
+      setGlobalRecords({ jobs: [], courses: [] });
+      return;
+    }
+
     if (isDemo) {
       setJobs(INITIAL_DEMO_JOBS);
       setInterviews(INITIAL_DEMO_INTERVIEWS);
@@ -37,7 +48,16 @@ export function DataProvider({ children }) {
       return;
     }
 
+    // Real user: clear any previous state first so demo data never leaks
+    setJobs([]);
+    setInterviews([]);
+    setCourses([]);
+    setAdminUsers([]);
+    setLogs([]);
+    setGlobalRecords({ jobs: [], courses: [] });
+
     const loadAll = async () => {
+      setDataLoading(true);
       try {
         const [jobsData, ivData, crsData] = await Promise.all([
           apiRequest('/api/jobs'),
@@ -62,6 +82,8 @@ export function DataProvider({ children }) {
         }
       } catch (err) {
         console.error('[DataContext] API sync error:', err.message);
+      } finally {
+        setDataLoading(false);
       }
     };
     loadAll();
@@ -251,6 +273,7 @@ export function DataProvider({ children }) {
         logs,
         systemHealth,
         globalRecords,
+        dataLoading,
         addJob,
         updateJob,
         deleteJob,

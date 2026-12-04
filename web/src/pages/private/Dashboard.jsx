@@ -20,10 +20,23 @@ import {
 } from 'recharts';
 import AppLayout from '../../layouts/AppLayout';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
 import { JOB_STAGES, WEEKLY_TREND_DATA } from '../../data/demoData';
 
 export default function Dashboard() {
   const { jobs, interviews, courses } = useData();
+  const { isDemo } = useAuth();
+
+  const trendData = isDemo
+    ? WEEKLY_TREND_DATA
+    : [
+        {
+          week: 'Current',
+          applied: jobs.length,
+          interviews: interviews.length,
+          courses: courses.length,
+        },
+      ];
 
   const activeJobs = jobs.filter((j) => j.status !== 'Rejected').length;
   const interviewCount = jobs.filter((j) => j.status === 'Interview').length;
@@ -106,7 +119,7 @@ export default function Dashboard() {
             </div>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={WEEKLY_TREND_DATA}>
+                <AreaChart data={trendData}>
                   <defs>
                     <linearGradient id="tfTeal" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#0D9488" stopOpacity={0.35} />
