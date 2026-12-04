@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import {
   INITIAL_DEMO_JOBS,
   INITIAL_DEMO_INTERVIEWS,
@@ -6,21 +6,65 @@ import {
   INITIAL_ADMIN_USERS,
   INITIAL_ACTIVITY_LOGS,
 } from '../data/demoData';
+import { useAuth } from './AuthContext';
+import { apiRequest } from '../lib/apiClient';
 
 const DataContext = createContext();
 
 export function DataProvider({ children }) {
+  const { user, isDemo, isAdmin } = useAuth();
   const [jobs, setJobs] = useState(INITIAL_DEMO_JOBS);
   const [interviews, setInterviews] = useState(INITIAL_DEMO_INTERVIEWS);
   const [courses, setCourses] = useState(INITIAL_DEMO_COURSES);
   const [adminUsers, setAdminUsers] = useState(INITIAL_ADMIN_USERS);
   const [logs, setLogs] = useState(INITIAL_ACTIVITY_LOGS);
+  const [systemHealth, setSystemHealth] = useState(null);
+
+  useEffect(() => {
+    if (!user) return;
+    if (isDemo) {
+      setJobs(INITIAL_DEMO_JOBS);
+      setInterviews(INITIAL_DEMO_INTERVIEWS);
+      setCourses(INITIAL_DEMO_COURSES);
+      setAdminUsers(INITIAL_ADMIN_USERS);
+      setLogs(INITIAL_ACTIVITY_LOGS);
+      setSystemHealth(null);
+      return;
+    }
+
+    const loadAll = async () => {
+      try {
+        const [jobsData, ivData, crsData] = await Promise.all([
+          apiRequest('/api/jobs'),
+          apiRequest('/api/interviews'),
+          apiRequest('/api/courses'),
+        ]);
+        setJobs(jobsData || []);
+        setInterviews(ivData || []);
+        setCourses(crsData || []);
+
+        if (isAdmin) {
+          const [usersData, logsData, healthData] = await Promise.all([
+            apiRequest('/api/admin/users'),
+            apiRequest('/api/admin/logs'),
+            apiRequest('/api/admin/system-health'),
+          ]);
+          setAdminUsers(usersData || []);
+          setLogs(logsData || []);
+          setSystemHealth(healthData || null);
+        }
+      } catch (err) {
+        console.error('[DataContext] API sync error:', err.message);
+      }
+    };
+    loadAll();
+  }, [user, isDemo, isAdmin]);
 
   const pushLog = (action, resource_type, severity = 'INFO') => {
     setLogs((prev) => [
       {
         id: `log-${Date.now()}`,
-        user_email: 'active.session@trackflow.dev',
+        user_email: user?.email || 'demo@trackflow.dev',
         action,
         resource_type,
         severity,
@@ -32,82 +76,142 @@ export function DataProvider({ children }) {
   };
 
   // Jobs CRUD
-  const addJob = (job) => {
-    const newJob = {
-      ...job,
-      id: `job-${Date.now()}`,
-      date_applied: job.date_applied || new Date().toISOString().slice(0, 10),
-    };
-    setJobs((prev) => [newJob, ...prev]);
-    pushLog('JOB_CREATED', 'job');
+  const addJob = async (job) => {
+    if (isDemo) {
+      const newJob = {
+        ...job,
+        id: `job-${Date.now()}`,
+        date_applied: job.date_applied || new Date().toISOString().slice(0, 10),
+      };
+      setJobs((prev) => [newJob, ...prev]);
+      pushLog('JOB_CREATED', 'job');
+      return;
+    }
+    const created = await apiRequest('/api/jobs', { method: 'POST', body: job });
+    setJobs((prev) => [created, ...prev]);
   };
 
-  const updateJob = (id, updates) => {
-    setJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...updates } : j)));
-    pushLog('JOB_UPDATED', 'job');
+  const updateJob = async (id, updates) => {
+    if (isDemo) {
+      setJobs((prev) => prev.map((j) => (j.id === id ? { ...j, ...updates } : j)));
+      pushLog('JOB_UPDATED', 'job');
+      return;
+    }
+    const updated = await apiRequest(`/api/jobs/${id}`, { method: 'PATCH', body: updates });
+    setJobs((prev) => prev.map((j) => (j.id === id ? updated : j)));
   };
 
-  const deleteJob = (id) => {
+  const deleteJob = async (id) => {
+    if (isDemo) {
+      setJobs((prev) => prev.filter((j) => j.id !== id));
+      setInterviews((prev) => prev.filter((i) => i.job_id !== id));
+      pushLog('JOB_DELETED', 'job', 'WARN');
+      return;
+    }
+    await apiRequest(`/api/jobs/${id}`, { method: 'DELETE' });
     setJobs((prev) => prev.filter((j) => j.id !== id));
     setInterviews((prev) => prev.filter((i) => i.job_id !== id));
-    pushLog('JOB_DELETED', 'job', 'WARN');
   };
 
   // Interviews CRUD
-  const addInterview = (iv) => {
-    const linkedJob = jobs.find((j) => j.id === iv.job_id);
-    const newIv = {
-      ...iv,
-      id: `int-${Date.now()}`,
-      job_title: linkedJob?.title || iv.job_title || 'Unknown Role',
-      company: linkedJob?.company || iv.company || 'Unknown Company',
-    };
-    setInterviews((prev) => [newIv, ...prev]);
-    pushLog('INTERVIEW_SCHEDULED', 'interview');
+  const addInterview = async (iv) => {
+    if (isDemo) {
+      const linkedJob = jobs.find((j) => j.id === iv.job_id);
+      const newIv = {
+        ...iv,
+        id: `int-${Date.now()}`,
+        job_title: linkedJob?.title || iv.job_title || 'Unknown Role',
+        company: linkedJob?.company || iv.company || 'Unknown Company',
+      };
+      setInterviews((prev) => [newIv, ...prev]);
+      pushLog('INTERVIEW_SCHEDULED', 'interview');
+      return;
+    }
+    const created = await apiRequest('/api/interviews', { method: 'POST', body: iv });
+    setInterviews((prev) => [created, ...prev]);
   };
 
-  const deleteInterview = (id) => {
+  const deleteInterview = async (id) => {
+    if (isDemo) {
+      setInterviews((prev) => prev.filter((i) => i.id !== id));
+      pushLog('INTERVIEW_REMOVED', 'interview');
+      return;
+    }
+    await apiRequest(`/api/interviews/${id}`, { method: 'DELETE' });
     setInterviews((prev) => prev.filter((i) => i.id !== id));
-    pushLog('INTERVIEW_REMOVED', 'interview');
   };
 
-  // Courses CRUD (from course-track)
-  const addCourse = (course) => {
-    const newCourse = { ...course, id: `crs-${Date.now()}` };
-    setCourses((prev) => [newCourse, ...prev]);
-    pushLog('COURSE_ADDED', 'course');
+  // Courses CRUD
+  const addCourse = async (course) => {
+    if (isDemo) {
+      const newCourse = { ...course, id: `crs-${Date.now()}` };
+      setCourses((prev) => [newCourse, ...prev]);
+      pushLog('COURSE_ADDED', 'course');
+      return;
+    }
+    const created = await apiRequest('/api/courses', { method: 'POST', body: course });
+    setCourses((prev) => [created, ...prev]);
   };
 
-  const updateCourse = (id, updates) => {
-    setCourses((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
-    pushLog('COURSE_UPDATED', 'course');
+  const updateCourse = async (id, updates) => {
+    if (isDemo) {
+      setCourses((prev) => prev.map((c) => (c.id === id ? { ...c, ...updates } : c)));
+      pushLog('COURSE_UPDATED', 'course');
+      return;
+    }
+    const updated = await apiRequest(`/api/courses/${id}`, { method: 'PATCH', body: updates });
+    setCourses((prev) => prev.map((c) => (c.id === id ? updated : c)));
   };
 
-  const deleteCourse = (id) => {
+  const deleteCourse = async (id) => {
+    if (isDemo) {
+      setCourses((prev) => prev.filter((c) => c.id !== id));
+      pushLog('COURSE_DELETED', 'course');
+      return;
+    }
+    await apiRequest(`/api/courses/${id}`, { method: 'DELETE' });
     setCourses((prev) => prev.filter((c) => c.id !== id));
-    pushLog('COURSE_DELETED', 'course');
   };
 
   // Admin User Controls
-  const toggleUserStatus = (id) => {
-    setAdminUsers((prev) =>
-      prev.map((u) => {
-        if (u.id !== id) return u;
-        const nextStatus = u.status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE';
-        pushLog(`USER_${nextStatus}`, 'user', nextStatus === 'BLOCKED' ? 'SECURITY' : 'INFO');
-        return { ...u, status: nextStatus };
-      })
-    );
+  const toggleUserStatus = async (id) => {
+    const target = adminUsers.find((u) => u.id === id);
+    if (!target) return;
+    const nextStatus = target.status === 'ACTIVE' ? 'BLOCKED' : 'ACTIVE';
+
+    if (isDemo) {
+      setAdminUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: nextStatus } : u)));
+      pushLog(`USER_${nextStatus}`, 'user', nextStatus === 'BLOCKED' ? 'SECURITY' : 'INFO');
+      return;
+    }
+    const updated = await apiRequest(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: { status: nextStatus },
+    });
+    setAdminUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
   };
 
-  const changeUserRole = (id, role) => {
-    setAdminUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } : u)));
-    pushLog(`ROLE_CHANGED_TO_${role}`, 'user', 'SECURITY');
+  const changeUserRole = async (id, role) => {
+    if (isDemo) {
+      setAdminUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } : u)));
+      pushLog(`ROLE_CHANGED_TO_${role}`, 'user', 'SECURITY');
+      return;
+    }
+    const updated = await apiRequest(`/api/admin/users/${id}`, {
+      method: 'PATCH',
+      body: { role },
+    });
+    setAdminUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
   };
 
-  const removeUser = (id) => {
+  const removeUser = async (id) => {
+    if (isDemo) {
+      setAdminUsers((prev) => prev.filter((u) => u.id !== id));
+      pushLog('USER_REMOVED', 'user', 'SECURITY');
+      return;
+    }
+    await apiRequest(`/api/admin/users/${id}`, { method: 'DELETE' });
     setAdminUsers((prev) => prev.filter((u) => u.id !== id));
-    pushLog('USER_REMOVED', 'user', 'SECURITY');
   };
 
   return (
@@ -118,6 +222,7 @@ export function DataProvider({ children }) {
         courses,
         adminUsers,
         logs,
+        systemHealth,
         addJob,
         updateJob,
         deleteJob,

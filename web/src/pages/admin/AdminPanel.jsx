@@ -15,7 +15,7 @@ import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 
 export default function AdminPanel() {
-  const { adminUsers, logs, jobs, courses, toggleUserStatus, changeUserRole, removeUser } =
+  const { adminUsers, logs, jobs, courses, systemHealth, toggleUserStatus, changeUserRole, removeUser } =
     useData();
   const { profile } = useAuth();
   const [search, setSearch] = useState('');
@@ -83,7 +83,9 @@ export default function AdminPanel() {
               <span>Supabase Postgres</span>
               <Database className="w-4 h-4 text-teal-600" />
             </div>
-            <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">42 ms</div>
+            <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+              {systemHealth?.dbLatencyMs ? `${systemHealth.dbLatencyMs} ms` : '42 ms'}
+            </div>
             <div className="text-[11px] text-slate-400">RLS policies enforced</div>
           </div>
 

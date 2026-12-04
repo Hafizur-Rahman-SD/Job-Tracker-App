@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
+import { apiRequest } from '../lib/apiClient';
 
 const AuthContext = createContext();
 
@@ -25,6 +26,25 @@ export default function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const loadRealProfile = async (sessionUser) => {
+    try {
+      const res = await apiRequest('/api/users/me');
+      if (res?.profile) {
+        setProfile(res.profile);
+        return;
+      }
+    } catch {
+      // Fallback to basic metadata if backend is offline during local UI preview
+    }
+    setProfile({
+      id: sessionUser.id,
+      email: sessionUser.email,
+      full_name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0],
+      role: 'USER',
+      status: 'ACTIVE',
+    });
+  };
+
   useEffect(() => {
     const savedDemo = sessionStorage.getItem('tf-demo-role');
     if (savedDemo && DEMO_PROFILES[savedDemo]) {
@@ -43,16 +63,10 @@ export default function AuthProvider({ children }) {
         const sessionUser = data?.session?.user ?? null;
         setUser(sessionUser);
         if (sessionUser) {
-          setProfile({
-            id: sessionUser.id,
-            email: sessionUser.email,
-            full_name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0],
-            role: 'USER',
-            status: 'ACTIVE',
-          });
+          await loadRealProfile(sessionUser);
         }
       } catch {
-        // Supabase env not configured yet — demo mode still works seamlessly
+        // Supabase env not configured yet — demo mode still works
       } finally {
         if (mounted) setLoading(false);
       }
@@ -60,17 +74,11 @@ export default function AuthProvider({ children }) {
 
     initSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       const u = session?.user ?? null;
       setUser(u);
       if (u) {
-        setProfile({
-          id: u.id,
-          email: u.email,
-          full_name: u.user_metadata?.name || u.email?.split('@')[0],
-          role: 'USER',
-          status: 'ACTIVE',
-        });
+        await loadRealProfile(u);
       } else if (!sessionStorage.getItem('tf-demo-role')) {
         setProfile(null);
       }
