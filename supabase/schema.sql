@@ -149,3 +149,34 @@ CREATE POLICY "Users manage own courses"
   WITH CHECK (auth.uid() = user_id);
 
 -- Activity Logs: no direct anon/user access (Express service_role only)
+
+-- ============================================================
+-- AUTOMATIC updated_at TRIGGERS
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
+CREATE TRIGGER trg_profiles_updated_at
+  BEFORE UPDATE ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_jobs_updated_at ON public.jobs;
+CREATE TRIGGER trg_jobs_updated_at
+  BEFORE UPDATE ON public.jobs
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_interviews_updated_at ON public.interviews;
+CREATE TRIGGER trg_interviews_updated_at
+  BEFORE UPDATE ON public.interviews
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_courses_updated_at ON public.courses;
+CREATE TRIGGER trg_courses_updated_at
+  BEFORE UPDATE ON public.courses
+  FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
