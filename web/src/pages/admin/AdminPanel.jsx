@@ -15,8 +15,18 @@ import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 
 export default function AdminPanel() {
-  const { adminUsers, logs, jobs, courses, systemHealth, toggleUserStatus, changeUserRole, removeUser } =
-    useData();
+  const {
+    adminUsers,
+    logs,
+    jobs,
+    courses,
+    systemHealth,
+    globalRecords,
+    toggleUserStatus,
+    changeUserRole,
+    removeUser,
+    deleteGlobalRecord,
+  } = useData();
   const { profile } = useAuth();
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState('users');
@@ -61,6 +71,16 @@ export default function AdminPanel() {
               }`}
             >
               Security & Activity Logs
+            </button>
+            <button
+              onClick={() => setTab('records')}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium ${
+                tab === 'records'
+                  ? 'bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-500'
+              }`}
+            >
+              Global Records
             </button>
           </div>
         </div>
@@ -207,7 +227,7 @@ export default function AdminPanel() {
               </table>
             </div>
           </div>
-        ) : (
+        ) : tab === 'logs' ? (
           <div className="tf-card overflow-x-auto">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 dark:bg-zinc-900/60 border-b border-border-light dark:border-border-dark text-xs text-slate-500">
@@ -245,6 +265,78 @@ export default function AdminPanel() {
                 ))}
               </tbody>
             </table>
+          </div>
+        ) : (
+          <div className="grid lg:grid-cols-2 gap-4">
+            <div className="tf-card overflow-x-auto">
+              <div className="p-4 border-b border-border-light dark:border-border-dark font-bold text-sm">
+                All Jobs ({globalRecords.jobs.length})
+              </div>
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 dark:bg-zinc-900/60 text-slate-500">
+                  <tr>
+                    <th className="py-2.5 px-4">Title / Company</th>
+                    <th className="py-2.5 px-4">User</th>
+                    <th className="py-2.5 px-4">Status</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-light dark:divide-border-dark">
+                  {globalRecords.jobs.map((j) => (
+                    <tr key={j.id}>
+                      <td className="py-2.5 px-4 font-semibold">
+                        {j.title} <span className="text-slate-400 font-normal">• {j.company}</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-500">{j.user_email}</td>
+                      <td className="py-2.5 px-4 font-mono">{j.status}</td>
+                      <td className="py-2.5 px-4 text-right">
+                        <button
+                          onClick={() => deleteGlobalRecord('job', j.id)}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="tf-card overflow-x-auto">
+              <div className="p-4 border-b border-border-light dark:border-border-dark font-bold text-sm">
+                All Courses ({globalRecords.courses.length})
+              </div>
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-50 dark:bg-zinc-900/60 text-slate-500">
+                  <tr>
+                    <th className="py-2.5 px-4">Course / Platform</th>
+                    <th className="py-2.5 px-4">User</th>
+                    <th className="py-2.5 px-4">Progress</th>
+                    <th className="py-2.5 px-4 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-light dark:divide-border-dark">
+                  {globalRecords.courses.map((c) => (
+                    <tr key={c.id}>
+                      <td className="py-2.5 px-4 font-semibold">
+                        {c.title} <span className="text-slate-400 font-normal">• {c.platform}</span>
+                      </td>
+                      <td className="py-2.5 px-4 text-slate-500">{c.user_email}</td>
+                      <td className="py-2.5 px-4 font-mono">{c.progress_percent}%</td>
+                      <td className="py-2.5 px-4 text-right">
+                        <button
+                          onClick={() => deleteGlobalRecord('course', c.id)}
+                          className="text-red-500 hover:text-red-700"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
