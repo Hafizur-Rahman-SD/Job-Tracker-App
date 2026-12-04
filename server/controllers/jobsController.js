@@ -1,46 +1,48 @@
-// server/controllers/jobsController.js
 import { supabaseAdmin } from '../db.js';
+import { jobCreateSchema, jobUpdateSchema } from '../validators/schemas.js';
+import { logActivity } from '../services/activityLogger.js';
 
-// GET /jobs → list my jobs
 export const listJobs = async (req, res) => {
-  const userId = req.user.id;
-  const { data, error } = await supabaseAdmin
+  const { status, search } = req.query;
+  let query = supabaseAdmin
     .from('jobs')
     .select('*')
-    .eq('user_id', userId)
+    .eq('user_id', req.user.id)
     .order('created_at', { ascending: false });
 
+  if (status && status !== 'ALL') {
+    query = query.eq('status', status);
+  }
+  if (search) {
+    query = query.or(`title.ilike.%${search}%,company.ilike.%${search}%`);
+  }
+
+  const { data, error } = await query;
   if (error) return res.status(400).json({ error: error.message });
   res.json(data);
 };
 
-// GET /jobs/:id → single job
 export const getJob = async (req, res) => {
-  const userId = req.user.id;
-  const { id } = req.params;
   const { data, error } = await supabaseAdmin
     .from('jobs')
     .select('*')
-    .eq('id', id)
-    .eq('user_id', userId)
+    .eq('id', req.params.id)
+    .eq('user_id', req.user.id)
     .single();
 
-  if (error) return res.status(404).json({ error: error.message });
+  if (error) return res.status(404).json({ error: 'Job not found' });
   res.json(data);
 };
 
-// POST /jobs → create job
 export const createJob = async (req, res) => {
-  const userId = req.user.id;
+  const parsed = jobCreateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid job payload' });
+  }
+
   const payload = {
-    title: req.body.title,
-    company: req.body.company,
-    position: req.body.position ?? null,
-    status: req.body.status ?? 'applied',
-    date_applied: req.body.date_applied ?? null,
-    time_applied: req.body.time_applied ?? null,
-    note: req.body.note ?? null,
-    user_id: userId
+    ...parsed.data,
+    user_id: req.user.id,
   };
 
   const { data, error } = await supabaseAdmin
@@ -50,45 +52,64 @@ export const createJob = async (req, res) => {
     .single();
 
   if (error) return res.status(400).json({ error: error.message });
+
+  logActivity({
+    userId: req.user.id,
+    action: 'JOB_CREATED',
+    resourceType: 'job',
+    resourceId: data.id,
+    ipAddress: req.ip,
+    metadata: { company: data.company, status: data.status },
+  });
+
   res.status(201).json(data);
 };
 
-// PUT /jobs/:id → update job
 export const updateJob = async (req, res) => {
-  const userId = req.user.id;
-  const { id } = req.params;
+  const parsed = jobUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid job update' });
+  }
 
   const { data, error } = await supabaseAdmin
     .from('jobs')
-    .update({
-      title: req.body.title,
-      company: req.body.company,
-      position: req.body.position,
-      status: req.body.status,
-      date_applied: req.body.date_applied,
-      time_applied: req.body.time_applied,
-      note: req.body.note
-    })
-    .eq('id', id)
-    .eq('user_id', userId)
+    .update({ ...parsed.data, updated_at: new Date().toISOString() })
+    .eq('id', req.params.id)
+    .eq('user_id', req.user.id)
     .select()
     .single();
 
-  if (error) return res.status(400).json({ error: error.message });
+  if (error) return res.status(404).json({ error: error.message });
+
+  logActivity({
+    userId: req.user.id,
+    action: 'JOB_UPDATED',
+    resourceType: 'job',
+    resourceId: data.id,
+    ipAddress: req.ip,
+    metadata: { status: data.status },
+  });
+
   res.json(data);
 };
 
-// DELETE /jobs/:id → delete job
 export const deleteJob = async (req, res) => {
-  const userId = req.user.id;
-  const { id } = req.params;
-
   const { error } = await supabaseAdmin
     .from('jobs')
     .delete()
-    .eq('id', id)
-    .eq('user_id', userId);
+    .eq('id', req.params.id)
+    .eq('user_id', req.user.id);
 
   if (error) return res.status(400).json({ error: error.message });
+
+  logActivity({
+    userId: req.user.id,
+    action: 'JOB_DELETED',
+    resourceType: 'job',
+    resourceId: req.params.id,
+    severity: 'WARN',
+    ipAddress: req.ip,
+  });
+
   res.json({ success: true });
 };

@@ -6,6 +6,7 @@ import { apiLimiter } from './middleware/rateLimit.js';
 import healthRoutes from './routes/healthRoutes.js';
 import usersRoutes from './routes/usersRoutes.js';
 import jobsRoutes from './routes/jobsRoutes.js';
+import interviewsRoutes from './routes/interviewsRoutes.js';
 
 const app = express();
 
@@ -45,6 +46,7 @@ app.use('/api', apiLimiter);
 // Main API routes
 app.use('/api/users', usersRoutes);
 app.use('/api/jobs', jobsRoutes);
+app.use('/api/interviews', interviewsRoutes);
 // Backward-compatible alias during migration
 app.use('/jobs', jobsRoutes);
 
