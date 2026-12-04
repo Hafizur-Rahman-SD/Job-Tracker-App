@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import AppLayout from '../../layouts/AppLayout';
 import { useData } from '../../context/DataContext';
+import { useAuth } from '../../context/AuthContext';
+import { apiRequest } from '../../lib/apiClient';
 import { JOB_STAGES } from '../../data/demoData';
 import { exportBrandedCsv } from '../../utils/csvExport';
 
@@ -40,6 +42,7 @@ const EMPTY_FORM = {
 
 export default function Jobs() {
   const { jobs, addJob, updateJob, deleteJob } = useData();
+  const { isDemo } = useAuth();
   const [view, setView] = useState('kanban');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -95,8 +98,20 @@ export default function Jobs() {
     });
   };
 
-  const runAiPreview = () => {
+  const runAiPreview = async () => {
     if (!jdText.trim()) return;
+    if (!isDemo) {
+      try {
+        const res = await apiRequest('/api/ai/analyze-job', {
+          method: 'POST',
+          body: { jobDescription: jdText },
+        });
+        setAiResult(res);
+        return;
+      } catch {
+        // Fall back to local keyword matcher if backend is unreachable
+      }
+    }
     const words = ['React', 'Node.js', 'Express', 'PostgreSQL', 'Supabase', 'TypeScript', 'Docker'];
     const matched = words.filter((w) => jdText.toLowerCase().includes(w.toLowerCase()));
     const missing = words.filter((w) => !jdText.toLowerCase().includes(w.toLowerCase())).slice(0, 3);
