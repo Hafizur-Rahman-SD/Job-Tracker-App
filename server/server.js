@@ -9,6 +9,7 @@ import jobsRoutes from './routes/jobsRoutes.js';
 import interviewsRoutes from './routes/interviewsRoutes.js';
 import coursesRoutes from './routes/coursesRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 const app = express();
 
@@ -51,6 +52,7 @@ app.use('/api/jobs', jobsRoutes);
 app.use('/api/interviews', interviewsRoutes);
 app.use('/api/courses', coursesRoutes);
 app.use('/api/ai', aiRoutes);
+app.use('/api/admin', adminRoutes);
 // Backward-compatible alias during migration
 app.use('/jobs', jobsRoutes);
 
