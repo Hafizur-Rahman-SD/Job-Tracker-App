@@ -38,6 +38,12 @@ export async function requireAuth(req, res, next) {
   }
 
   if (!profile) {
+    const adminEmails = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const isBootstrappedAdmin = adminEmails.includes((user.email || '').toLowerCase());
+
     const { data: created, error: createErr } = await supabaseAdmin
       .from('profiles')
       .insert({
@@ -45,6 +51,7 @@ export async function requireAuth(req, res, next) {
         email: user.email,
         full_name: user.user_metadata?.name || user.user_metadata?.full_name || '',
         avatar_url: user.user_metadata?.avatar_url || null,
+        ...(isBootstrappedAdmin ? { role: 'ADMIN' } : {}),
       })
       .select()
       .single();
@@ -53,6 +60,23 @@ export async function requireAuth(req, res, next) {
       return res.status(500).json({ error: 'Failed to initialize user profile' });
     }
     profile = created;
+  } else {
+    const adminEmails = (process.env.ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    if (
+      profile.role !== 'ADMIN' &&
+      adminEmails.includes((user.email || '').toLowerCase())
+    ) {
+      const { data: promoted } = await supabaseAdmin
+        .from('profiles')
+        .update({ role: 'ADMIN' })
+        .eq('id', user.id)
+        .select()
+        .single();
+      if (promoted) profile = promoted;
+    }
   }
 
   if (profile.status === 'BLOCKED') {

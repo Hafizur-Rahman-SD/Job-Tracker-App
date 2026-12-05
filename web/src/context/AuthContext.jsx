@@ -28,21 +28,13 @@ export default function AuthProvider({ children }) {
 
   const loadRealProfile = async (sessionUser) => {
     try {
-      const res = await apiRequest('/api/users/me');
+      const res = await apiRequest('/api/users/me', { timeoutMs: 10000 });
       if (res?.profile) {
         setProfile(res.profile);
-        return;
       }
     } catch {
-      // Fallback to basic metadata if backend is offline during local UI preview
+      // Keep fallback profile if backend is still waking up
     }
-    setProfile({
-      id: sessionUser.id,
-      email: sessionUser.email,
-      full_name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0],
-      role: 'USER',
-      status: 'ACTIVE',
-    });
   };
 
   useEffect(() => {
@@ -56,6 +48,10 @@ export default function AuthProvider({ children }) {
     }
 
     let mounted = true;
+    const safetyTimer = setTimeout(() => {
+      if (mounted) setLoading(false);
+    }, 4000);
+
     const initSession = async () => {
       try {
         const { data } = await supabase.auth.getSession();
@@ -63,22 +59,42 @@ export default function AuthProvider({ children }) {
         const sessionUser = data?.session?.user ?? null;
         setUser(sessionUser);
         if (sessionUser) {
-          await loadRealProfile(sessionUser);
+          setProfile({
+            id: sessionUser.id,
+            email: sessionUser.email,
+            full_name: sessionUser.user_metadata?.name || sessionUser.email?.split('@')[0],
+            role: 'USER',
+            status: 'ACTIVE',
+          });
+          // Enrich role/profile in background so UI never hangs on "Loading workspace..."
+          loadRealProfile(sessionUser);
         }
       } catch {
-        // Supabase env not configured yet — demo mode still works
+        // Supabase env not configured — demo mode still works
       } finally {
+        clearTimeout(safetyTimer);
         if (mounted) setLoading(false);
       }
     };
 
     initSession();
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null;
       setUser(u);
       if (u) {
-        await loadRealProfile(u);
+        setProfile((prev) =>
+          prev?.id === u.id
+            ? prev
+            : {
+                id: u.id,
+                email: u.email,
+                full_name: u.user_metadata?.name || u.email?.split('@')[0],
+                role: 'USER',
+                status: 'ACTIVE',
+              }
+        );
+        loadRealProfile(u);
       } else if (!sessionStorage.getItem('tf-demo-role')) {
         setProfile(null);
       }
@@ -86,6 +102,7 @@ export default function AuthProvider({ children }) {
 
     return () => {
       mounted = false;
+      clearTimeout(safetyTimer);
       listener?.subscription?.unsubscribe();
     };
   }, []);
@@ -95,6 +112,7 @@ export default function AuthProvider({ children }) {
     sessionStorage.setItem('tf-demo-role', roleKey);
     setUser({ id: p.id, email: p.email, isDemo: true });
     setProfile(p);
+    setLoading(false);
   };
 
   const signOut = async () => {
