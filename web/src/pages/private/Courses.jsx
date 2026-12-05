@@ -21,28 +21,40 @@ export default function Courses() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_COURSE);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const openCreate = () => {
     setEditingId(null);
     setForm(EMPTY_COURSE);
+    setErrorMsg('');
     setModalOpen(true);
   };
 
   const openEdit = (c) => {
     setEditingId(c.id);
     setForm({ ...EMPTY_COURSE, ...c });
+    setErrorMsg('');
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    setErrorMsg('');
     const payload = {
       ...form,
       progress_percent: form.status === 'Completed' ? 100 : Number(form.progress_percent || 0),
     };
-    if (editingId) updateCourse(editingId, payload);
-    else addCourse(payload);
-    setModalOpen(false);
+    try {
+      if (editingId) await updateCourse(editingId, payload);
+      else await addCourse(payload);
+      setModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save course');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const exportCsv = () => {
@@ -178,6 +190,11 @@ export default function Courses() {
               </div>
 
               <form onSubmit={handleSave} className="space-y-3">
+                {errorMsg && (
+                  <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                    {errorMsg}
+                  </div>
+                )}
                 <input
                   required
                   placeholder="Course Title *"
@@ -239,8 +256,8 @@ export default function Courses() {
                   <button type="button" onClick={() => setModalOpen(false)} className="tf-btn-secondary">
                     Cancel
                   </button>
-                  <button type="submit" className="tf-btn-primary">
-                    {editingId ? 'Save Changes' : 'Add Course'}
+                  <button type="submit" disabled={saving} className="tf-btn-primary">
+                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Add Course'}
                   </button>
                 </div>
               </form>

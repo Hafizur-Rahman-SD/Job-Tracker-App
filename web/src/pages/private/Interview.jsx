@@ -15,19 +15,30 @@ export default function Interview() {
     notes: '',
   });
 
-  const handleSubmit = (e) => {
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.job_id || !form.date) return;
-    addInterview(form);
-    setForm({
-      job_id: '',
-      date: '',
-      time: '',
-      round_type: 'Technical',
-      address: '',
-      email: '',
-      notes: '',
-    });
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      await addInterview(form);
+      setForm({
+        job_id: '',
+        date: '',
+        time: '',
+        round_type: 'Technical',
+        address: '',
+        email: '',
+        notes: '',
+      });
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to schedule interview');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -45,6 +56,11 @@ export default function Interview() {
             <h2 className="text-sm font-bold flex items-center gap-2">
               <Plus className="w-4 h-4 text-teal-600" /> Schedule Interview
             </h2>
+            {errorMsg && (
+              <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                {errorMsg}
+              </div>
+            )}
 
             <select
               required
@@ -107,8 +123,8 @@ export default function Interview() {
               onChange={(e) => setForm({ ...form, notes: e.target.value })}
               className="tf-input"
             />
-            <button type="submit" className="tf-btn-primary w-full">
-              Save Interview
+            <button type="submit" disabled={saving} className="tf-btn-primary w-full">
+              {saving ? 'Saving...' : 'Save Interview'}
             </button>
           </form>
 

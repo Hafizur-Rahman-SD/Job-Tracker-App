@@ -53,6 +53,8 @@ export default function Jobs() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [draggedId, setDraggedId] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   const filteredJobs = jobs.filter((j) => {
     const matchesSearch =
@@ -74,11 +76,19 @@ export default function Jobs() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    if (editingId) updateJob(editingId, form);
-    else addJob(form);
-    setModalOpen(false);
+    setSaving(true);
+    setErrorMsg('');
+    try {
+      if (editingId) await updateJob(editingId, form);
+      else await addJob(form);
+      setModalOpen(false);
+    } catch (err) {
+      setErrorMsg(err.message || 'Failed to save job');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleExportCsv = () => {
@@ -347,6 +357,11 @@ export default function Jobs() {
                 </button>
               </div>
               <form onSubmit={handleSave} className="space-y-3">
+                {errorMsg && (
+                  <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
+                    {errorMsg}
+                  </div>
+                )}
                 <div className="grid sm:grid-cols-2 gap-3">
                   <input
                     required
@@ -422,8 +437,8 @@ export default function Jobs() {
                   <button type="button" onClick={() => setModalOpen(false)} className="tf-btn-secondary">
                     Cancel
                   </button>
-                  <button type="submit" className="tf-btn-primary">
-                    {editingId ? 'Save Changes' : 'Create Job'}
+                  <button type="submit" disabled={saving} className="tf-btn-primary">
+                    {saving ? 'Saving...' : editingId ? 'Save Changes' : 'Create Job'}
                   </button>
                 </div>
               </form>

@@ -18,15 +18,18 @@ export function createApp() {
   app.use(helmet());
 
   const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:5173')
-    .split(',')
-    .map((o) => o.trim())
+    .split(/[\s,]+/)
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-        return callback(new Error(`CORS blocked for origin: ${origin}`));
+        const cleanOrigin = origin ? origin.replace(/\/+$/, '') : '';
+        if (!origin || allowedOrigins.includes(cleanOrigin)) return callback(null, true);
+        const err = new Error(`CORS blocked for origin: ${origin}`);
+        err.status = 403;
+        return callback(err);
       },
       credentials: true,
     })
